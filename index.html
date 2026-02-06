@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TSTS Engine (SE)</title>
+    <style>
+        body { background: #111; color: #fff; font-family: sans-serif; padding: 20px; }
+        input { width: 100%; padding: 10px; margin: 10px 0; background: #222; color: #0f0; border: 1px solid #444; font-size: 1.2em; }
+        button { width: 100%; padding: 15px; background: #0055ff; color: white; border: none; font-weight: bold; margin-top: 10px; }
+        .status { color: #888; font-size: 0.8em; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h2>TSTS 演算機設定</h2>
+    <label>車両総重量 (kg)</label><input type="number" id="mass" value="1300">
+    <label>ホイールベース (m)</label><input type="number" id="wb" value="2.65">
+    <label>トレッド幅 (m)</label><input type="number" id="tr" value="1.62">
+    <label>重心高 (m)</label><input type="number" id="cg" value="0.45">
+    
+    <button onclick="saveConfig()">設定を保存して待機</button>
+    <div id="debug" class="status">Status: Ready</div>
+
+    <script>
+        let config = {};
+
+        function saveConfig() {
+            config = {
+                mass: parseFloat(document.getElementById('mass').value),
+                wb: parseFloat(document.getElementById('wb').value),
+                tr: parseFloat(document.getElementById('tr').value),
+                cg: parseFloat(document.getElementById('cg').value)
+            };
+            localStorage.setItem('TSTS_SE_CONFIG', JSON.stringify(config));
+            document.getElementById('debug').innerText = "Status: Config Saved. Waiting for Send-Unit...";
+            startCalculation();
+        }
+
+        function startCalculation() {
+            window.addEventListener('devicemotion', (event) => {
+                const ax = event.accelerationIncludingGravity.x / 9.80665;
+                const ay = event.accelerationIncludingGravity.y / 9.80665;
+                
+                // ここで物理演算を実施
+                const results = runPhysics(ax, ay);
+                
+                // 送信機(iPhone 7)へ送る処理（Bluetooth/Websocketなど）をここに記述
+                console.log(results); 
+            });
+        }
+
+        function runPhysics(ax, ay) {
+            const g = 9.80665;
+            const staticFz = (config.mass * g) / 4; // 四輪等配分仮定
+            const dFz_long = (config.mass * ax * g * config.cg) / config.wb;
+            const dFz_lat = (config.mass * ay * g * config.cg) / config.tr;
+
+            return {
+                fl: (staticFz - dFz_long/2 - dFz_lat/2) / g,
+                fr: (staticFz - dFz_long/2 + dFz_lat/2) / g,
+                rl: (staticFz + dFz_long/2 - dFz_lat/2) / g,
+                rr: (staticFz + dFz_long/2 + dFz_lat/2) / g
+            };
+        }
+    </script>
+</body>
+</html>
